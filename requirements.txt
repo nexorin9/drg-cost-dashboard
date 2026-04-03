@@ -1,0 +1,8 @@
+pandas>=2.0
+fastapi>=0.110
+uvicorn>=0.27
+plotly>=5.20
+reportlab>=4.0
+click>=8.1
+rich>=13.0
+pyyaml>=6.0

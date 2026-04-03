@@ -1,0 +1,47 @@
+# Environment
+.env
+venv/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+*.pyo
+*.pyd
+
+# Testing
+.pytest_cache/
+.ruff_cache/
+.coverage
+*.cover
+
+# Logs & Temp
+*.log
+*.tmp
+*.temp
+logs/
+tmp/
+temp/
+
+# Data (keep sample data, exclude runtime data)
+data/*.json
+data/*.log
+
+# Build
+dist/
+build/
+*.egg-info/
+
+# Score (round metadata, not project)
+score.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

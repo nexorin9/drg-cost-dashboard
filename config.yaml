@@ -1,0 +1,24 @@
+alert_thresholds:
+  critical: 0.9
+  overbudget: 1.0
+  warning: 0.7
+api:
+  host: 0.0.0.0
+  port: 8000
+  reload: true
+# API密钥配置
+# 格式: {api_key}: {dept}
+# dept 为 "*" 表示管理员密钥（可访问所有数据）
+# dept 为具体科室名（如 "心内科"）表示该密钥只能访问该科室数据
+api_keys:
+  admin-key-2024: "*"  # 管理员密钥，可访问所有数据
+  xnk-key-2024: "心内科"  # 心内科密钥
+  gk-key-2024: "骨科"  # 骨科密钥
+  xhnk-key-2024: "消化内科"  # 消化内科密钥
+drg_weight_table_path: data/sample_drg_weights.csv
+his_data_path: data/sample_his_orders.csv
+logging:
+  file: data/api.log
+  level: INFO
+output_dir: data/output
+point_price_path: data/sample_point_price.csv

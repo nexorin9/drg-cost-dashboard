@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-api-base="http://localhost:8000">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DRG在途成本实时仪表盘</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js" charset="utf-8"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- 顶栏 -->
+    <header class="header">
+        <div class="header-left">
+            <button id="btn-hamburger" class="btn-hamburger" aria-label="打开菜单">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+            <div class="header-title">
+                <h1>DRG在途成本实时仪表盘</h1>
+            </div>
+        </div>
+        <div class="header-actions">
+            <button id="btn-refresh" class="btn btn-primary">刷新数据</button>
+            <button id="btn-alerts" class="btn btn-warning">预警中心</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- 侧边栏遮罩层 -->
+        <div id="sidebar-overlay" class="sidebar-overlay"></div>
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="sidebar-section">
+                <h3>科室选择</h3>
+                <select id="dept-select" class="select-input">
+                    <option value="">全院</option>
+                    <option value="心内科">心内科</option>
+                    <option value="骨科">骨科</option>
+                    <option value="消化内科">消化内科</option>
+                </select>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>预警统计</h3>
+                <div class="stat-card stat-total">
+                    <div class="stat-label">总患者数</div>
+                    <div class="stat-value" id="stat-total-patients">-</div>
+                </div>
+                <div class="stat-card stat-warning">
+                    <div class="stat-label">警告预警</div>
+                    <div class="stat-value" id="stat-warning-count">-</div>
+                </div>
+                <div class="stat-card stat-critical">
+                    <div class="stat-label">严重预警</div>
+                    <div class="stat-value" id="stat-critical-count">-</div>
+                </div>
+                <div class="stat-card stat-overbudget">
+                    <div class="stat-label">超支预警</div>
+                    <div class="stat-value" id="stat-overbudget-count">-</div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>快捷视图</h3>
+                <button id="btn-view-patients" class="btn btn-secondary btn-block">患者列表</button>
+                <button id="btn-view-dept" class="btn btn-secondary btn-block">科室汇总</button>
+            </div>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="main-content">
+            <!-- 加载状态 -->
+            <div id="loading-overlay" class="loading-overlay hidden">
+                <div class="spinner"></div>
+                <p>数据加载中...</p>
+            </div>
+
+            <!-- 视图切换 -->
+            <div class="view-tabs">
+                <button class="tab-btn active" data-view="patients">患者列表</button>
+                <button class="tab-btn" data-view="dept">科室汇总</button>
+                <button class="tab-btn" data-view="trend">成本趋势</button>
+            </div>
+
+            <!-- 患者列表视图 -->
+            <div id="view-patients" class="view-content active">
+                <div class="view-header">
+                    <h2>患者费用概览</h2>
+                    <div class="view-actions">
+                        <select id="sort-select" class="select-input">
+                            <option value="ratio-desc">消耗比例（高→低）</option>
+                            <option value="ratio-asc">消耗比例（低→高）</option>
+                            <option value="cost-desc">费用（高→低）</option>
+                            <option value="cost-asc">费用（低→高）</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="patient-list" class="patient-grid">
+                    <!-- 患者卡片将由 JS 动态生成 -->
+                    <div class="empty-state">点击"刷新数据"加载患者信息</div>
+                </div>
+            </div>
+
+            <!-- 科室汇总视图 -->
+            <div id="view-dept" class="view-content">
+                <div class="view-header">
+                    <h2>科室费用汇总</h2>
+                </div>
+                <div id="dept-chart" class="chart-container">
+                    <!-- 散点图将由 Plotly 渲染 -->
+                </div>
+                <div id="dept-alert-section" class="dept-alert-section">
+                    <h3>科室预警患者</h3>
+                    <div id="dept-alert-table" class="data-table-container">
+                        <!-- 科室预警汇总表 -->
+                    </div>
+                </div>
+                <div id="dept-table" class="data-table-container">
+                    <!-- 科室汇总表 -->
+                </div>
+            </div>
+
+            <!-- 成本趋势视图 -->
+            <div id="view-trend" class="view-content">
+                <div class="view-header">
+                    <h2>全院成本趋势</h2>
+                </div>
+                <div id="trend-chart" class="chart-container">
+                    <!-- 趋势图将由 Plotly 渲染 -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 患者详情弹窗 -->
+    <div id="patient-modal" class="modal hidden">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2 id="modal-patient-name">患者详情</h2>
+                <button id="btn-close-modal" class="btn-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="patient-summary">
+                    <div class="summary-card">
+                        <div class="summary-label">科室</div>
+                        <div class="summary-value" id="modal-dept">-</div>
+                    </div>
+                    <div class="summary-card">
+                        <div class="summary-label">入院日期</div>
+                        <div class="summary-value" id="modal-admission-date">-</div>
+                    </div>
+                    <div class="summary-card">
+                        <div class="summary-label">住院天数</div>
+                        <div class="summary-value" id="modal-days">-</div>
+                    </div>
+                    <div class="summary-card">
+                        <div class="summary-label">DRG组</div>
+                        <div class="summary-value" id="modal-drg">-</div>
+                    </div>
+                </div>
+
+                <div class="cost-overview">
+                    <div class="cost-card cost-current">
+                        <div class="cost-label">当前在途成本</div>
+                        <div class="cost-value" id="modal-current-cost">¥0.00</div>
+                    </div>
+                    <div class="cost-card cost-standard">
+                        <div class="cost-label">DRG支付标准</div>
+                        <div class="cost-value" id="modal-standard-cost">¥0.00</div>
+                    </div>
+                    <div class="cost-card cost-remaining">
+                        <div class="cost-label">剩余额度</div>
+                        <div class="cost-value" id="modal-remaining">¥0.00</div>
+                    </div>
+                    <div class="cost-card cost-ratio">
+                        <div class="cost-label">消耗比例</div>
+                        <div class="cost-value" id="modal-ratio">0%</div>
+                        <div class="progress-bar">
+                            <div id="modal-ratio-bar" class="progress-fill progress-safe"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="detail-charts">
+                    <div class="chart-box">
+                        <h3>费用分类构成</h3>
+                        <div id="modal-category-chart"></div>
+                    </div>
+                    <div class="chart-box">
+                        <h3>每日费用趋势</h3>
+                        <div id="modal-daily-chart"></div>
+                    </div>
+                </div>
+
+                <div id="modal-drg-comparison" class="drg-comparison hidden">
+                    <h3>DRG组历史对比</h3>
+                    <div class="comparison-grid">
+                        <div class="comparison-card">
+                            <div class="comparison-label">当前费用</div>
+                            <div class="comparison-value" id="modal-compare-current">-</div>
+                        </div>
+                        <div class="comparison-card">
+                            <div class="comparison-label">DRG组均值</div>
+                            <div class="comparison-value" id="modal-compare-avg">-</div>
+                        </div>
+                        <div class="comparison-card">
+                            <div class="comparison-label">DRG组中位数</div>
+                            <div class="comparison-value" id="modal-compare-median">-</div>
+                        </div>
+                        <div class="comparison-card">
+                            <div class="comparison-label">百分位排名</div>
+                            <div class="comparison-value" id="modal-compare-percentile">-</div>
+                        </div>
+                    </div>
+                    <div class="comparison-detail">
+                        <div class="vs-avg" id="modal-vs-avg">-</div>
+                        <div class="percentile-bar" id="modal-percentile-bar"></div>
+                    </div>
+                    <div class="comparison-table-container">
+                        <table id="modal-comparison-table">
+                            <thead>
+                                <tr>
+                                    <th>指标</th>
+                                    <th>当前患者</th>
+                                    <th>DRG组均值</th>
+                                    <th>DRG组中位数</th>
+                                    <th>最小值</th>
+                                    <th>最大值</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modal-comparison-tbody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="modal-prediction" class="prediction-section hidden">
+                    <h3>成本超支预测</h3>
+                    <div class="prediction-grid">
+                        <div class="prediction-card">
+                            <div class="prediction-label">预计出院总费用</div>
+                            <div class="prediction-value" id="modal-pred-total">-</div>
+                        </div>
+                        <div class="prediction-card">
+                            <div class="prediction-label">预计超支金额</div>
+                            <div class="prediction-value" id="modal-pred-excess">-</div>
+                        </div>
+                        <div class="prediction-card">
+                            <div class="prediction-label">预计超支临界天数</div>
+                            <div class="prediction-value" id="modal-pred-days-exceed">-</div>
+                        </div>
+                        <div class="prediction-card">
+                            <div class="prediction-label">超支风险</div>
+                            <div class="prediction-value" id="modal-pred-risk">-</div>
+                        </div>
+                    </div>
+                    <div class="prediction-detail">
+                        <div class="prediction-info">
+                            <span class="prediction-info-label">日均消耗:</span>
+                            <span id="modal-pred-daily-avg">-</span>
+                            <span class="prediction-info-label">预期住院天数:</span>
+                            <span id="modal-pred-expected-days">-</span>
+                            <span class="prediction-info-label">当前住院天数:</span>
+                            <span id="modal-pred-current-days">-</span>
+                        </div>
+                        <div class="prediction-bar" id="modal-pred-bar"></div>
+                    </div>
+                </div>
+
+                <div class="detail-table">
+                    <h3>费用明细</h3>
+                    <table id="modal-detail-table">
+                        <thead>
+                            <tr>
+                                <th>日期</th>
+                                <th>项目名称</th>
+                                <th>类别</th>
+                                <th>数量</th>
+                                <th>单价</th>
+                                <th>金额</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modal-detail-tbody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-export-pdf" class="btn btn-primary">导出PDF</button>
+                <button id="btn-close-modal-2" class="btn btn-secondary">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 预警中心弹窗 -->
+    <div id="alerts-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>预警中心</h2>
+                <button id="btn-close-alerts" class="btn-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="alerts-filter">
+                    <select id="alerts-level-filter" class="select-input">
+                        <option value="">全部级别</option>
+                        <option value="warning">警告</option>
+                        <option value="critical">严重</option>
+                        <option value="overbudget">超支</option>
+                    </select>
+                    <button id="btn-export-alerts" class="btn btn-primary">导出预警报告</button>
+                </div>
+                <div id="alerts-list" class="alerts-list">
+                    <!-- 预警列表由 JS 动态生成 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
